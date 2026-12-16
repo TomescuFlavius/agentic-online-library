@@ -8,10 +8,10 @@ Scopul cursului „AI toolkit — Java”: citești un tipar în modelul termina
 
 | Folder | Ce e | Port | Apare la |
 |---|---|---|---|
-| `online-library-api/` | Spring Boot 4.1, Java 21, MySQL, Flyway; de la F3a resource server pe tokenuri Keycloak | 8070 | F1 |
+| `online-library-api/` | Spring Boot 4.1, Java 21, MySQL, Flyway; de la F3a conturi proprii (`users`), login cu token JWT semnat de API (`jjwt`) | 8070 | F1 |
 | `online-library-ai/` | Spring AI: server MCP (F5), asistent RAG pe pgvector, Claude (F6) | 8085 | F5 |
 | `online-library-client/` | UN singur client, clientul tău (același stack ca în modelul tău), același și în `online-school` | 5177 (Playwright: 5178) | U-a |
-| `online-library-ops/` | `docker-compose.yaml`, `.env.example`, `keycloak/online-library-realm.json`, `create-user.sh` (F3a); `docker-compose.local.yaml` și `nginx/templates/` (`default.conf.template`, `backend.conf.template`) (O); `probe-mcp.sh` și `keycloak/add-mcp-permissions.sh` (F5) | MySQL 3308, Keycloak 8170 (de la O: nginx 8170), pgvector 5435 | F3a |
+| `online-library-ops/` | `docker-compose.yaml`, `.env.example`; `docker-compose.local.yaml` și `nginx/templates/` (`default.conf.template`, `backend.conf.template`) (O); `probe-mcp.sh` și `keycloak/add-mcp-permissions.sh` (F5) | MySQL 3308, Keycloak 8170 (de la O: nginx 8170), pgvector 5435 | F3a |
 | `online-library-docs/` | `PLAN.md`, `FEATURES.md`, `api-contract.md`, `openapi.yaml`, `STRUCTURA_BD.md`, `knowledge/` | — | — |
 
 La pornire există scheletul API-ului (aplicația Spring Boot goală, fără feature-uri) și un `docker-compose.yaml` doar cu MySQL; F1–F2 le construiești tu.
@@ -21,7 +21,7 @@ Evoluția compose-ului:
 | Moment | `docker-compose.yaml` | `docker-compose.local.yaml` |
 |---|---|---|
 | până la F3a | `mysql` | — |
-| F3a | `mysql` + `keycloak` (publicat pe 8170, realm importat) | — |
+| F3a | `mysql` (conturile sunt în API, fără serviciu nou) | — |
 | O | stiva întreagă: `mysql`, `keycloak` (nepublicat), `api` și `client` cu `build:`, `nginx` pe 8170 | fostul compose: `mysql`, `keycloak`, `nginx` spre `api` din IDE (8070) prin `upstream ide-api` |
 | F5 | + `ai` cu `build:` | `nginx` spre `ai` din IDE (8085) prin `upstream ide-ai` |
 | F6 | + `pgvector` | + `pgvector` |
@@ -48,8 +48,8 @@ Cerut înainte de U-a: lecția de client în stack-ul clientului tău (component
 |---|---|---|---|
 | F1 | `Book` CRUD, cu `Clock` injectat | F1 | — |
 | F2 | `Author` many-to-many + căutare paginată | F2 | — |
-| F3a | Keycloak în compose (8170), realm fără înregistrare, roluri `MEMBER` și `LIBRARIAN`, permisiuni deduse din rol în cod, `GET /api/users/me`, 401 / 403 ca `ProblemDetail`; testele de scriere din F1–F2 trec pe token | „Trecerea pe Keycloak”: realm, resource server, `SecurityIT` | — (lecția `spring-security-keycloak` e cerută înainte de curs) |
-| F3b | auto-înregistrarea: `registrationAllowed: true`, `MEMBER` în rolul implicit, `create-user.sh` scoate rolul implicit la `LIBRARIAN` | `online-shop-realm.json` (`registrationAllowed`, `CUSTOMER` implicit) | — |
+| F3a | conturi în API: `users` (`V3`), register (mereu `MEMBER`) și login cu token JWT (`jjwt`, HS256), BCrypt, filtrul JWT, permisiuni deduse din rol, `LIBRARIAN` creat la pornire, `GET /api/users/me`, 401 / 403 ca `ProblemDetail`; testele de scriere din F1–F2 trec pe token | drumul `jjwt` din model: `deff11d`, `6834631`, `6a006ae`, `74f6ad7` | — (JWT din lecția de Spring Security) |
+| F3b | inclus în F3a (înregistrarea membrului e `POST /api/auth/register`) | — | — |
 | F4 | împrumuturi: termene, stare calculată, penalizare, 409; migrările `loans` (`member_id`, `member_email`, `member_name`) și catalogul de pornire; handlerul generic 500 | F4 | — (+ handlerul 500) |
 | U-a | clientul: schelet, login, catalog; `config.json`; câte un test Playwright pe ecran | U1–U3 (`online-shop-client-react/`) | login OIDC cu PKCE în SPA |
 | U-b | clientul: formularul de carte, „Împrumuturile mele” și ecranul bibliotecarului | U4 | — |
@@ -78,14 +78,15 @@ Nu se construiesc aici:
 - Contractul din `openapi.yaml` nu se schimbă ca să se potrivească codului; codul se potrivește contractului.
 - Schema doar prin Flyway (`ddl-auto: validate`); o migrare aplicată nu se mai editează, se adaugă alta. Numerotarea e în `STRUCTURA_BD.md`.
 - **Pornirea API-ului pe baza de dezvoltare face parte din „Gata când”.** `mvn verify` pornește mereu o bază goală (Testcontainers) și nu prinde o migrare care pică peste date. La orice pas cu migrare: `mvn spring-boot:run` pe baza ta (cu cărțile și autorii introduși de tine), `curl $API/actuator/health` → `{"status":"UP"}` și toate rândurile din `flyway_schema_history` cu `success = 1`. O coloană obligatorie pe un tabel cu rânduri se scrie în trei pași (nulabilă → completare → `NOT NULL`).
-- **O singură stivă pornită odată** (memorie Docker): `docker compose down` (fără `-v`) înainte să pornești alta. Nu pornești odată stiva lui `online-school`, nici pe cea a modelului; nici `docker-compose.yaml` și `docker-compose.local.yaml` împreună (același proiect `online-library`, aceleași porturi și volume). Recomandare de resurse, nu conflict de porturi: Testcontainers pornește singur un MySQL și un Keycloak pe porturi aleatorii, deci `mvn verify` merge și cu stiva ta pornită; dacă mașina e strâmtă, oprește stiva înainte de `mvn verify` și de Playwright, fiindcă Keycloak, `ai` cu modelul de embeddings și clientul se adună pe aceeași mașină.
+- **O singură stivă pornită odată** (memorie Docker): `docker compose down` (fără `-v`) înainte să pornești alta. Nu pornești odată stiva lui `online-school`, nici pe cea a modelului; nici `docker-compose.yaml` și `docker-compose.local.yaml` împreună (același proiect `online-library`, aceleași porturi și volume). Recomandare de resurse, nu conflict de porturi: Testcontainers pornește singur un MySQL pe un port aleatoriu, deci `mvn verify` merge și cu stiva ta pornită; dacă mașina e strâmtă, oprește stiva înainte de `mvn verify` și de Playwright, fiindcă Keycloak, `ai` cu modelul de embeddings și clientul se adună pe aceeași mașină.
 - MySQL fixează parolele la prima pornire (crearea volumului): completezi `.env` ÎNAINTE de primul `docker compose up`; dacă ai greșit, `docker compose down -v` și iei de la capăt.
-- Secretele (`KEYCLOAK_ADMIN_PASSWORD`, `ANTHROPIC_API_KEY`, parolele bazelor) doar din variabile de mediu; `.env` nu se comite. Fișierul de realm din ops nu conține utilizatori, parole sau `credentials`; realm-ul de test (`online-library-api/src/test/resources/keycloak/online-library-test-realm.json`) are utilizatori cu parolă, doar pentru teste.
-- Conturile stau în Keycloak: membrii se înregistrează singuri pe pagina Keycloak (de la F3b), bibliotecarii îi creează adminul, iar `create-user.sh` le scoate rolul implicit `MEMBER` (un `LIBRARIAN` are doar rolul `LIBRARIAN`). Doar două roluri: „adminul aplicației” e `LIBRARIAN`. API-ul nu are rute de login sau de înregistrare și nu ține parole.
+- Secretele (`JWT_SECRET`, `ADMIN_PASSWORD`, `ANTHROPIC_API_KEY`, parolele bazelor) doar din variabile de mediu, fără valori implicite în `application.yaml`; `.env` nu se comite. Valorile pentru teste stau în `src/test/resources`.
+- Conturile stau în API (de la F3a): membrii se înregistrează singuri (`POST /api/auth/register`, mereu `MEMBER`), bibliotecarul e creat la pornire din `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Doar două roluri: „adminul aplicației” e `LIBRARIAN`. Parola doar ca hash BCrypt.
 - Data de azi doar dintr-un `Clock` injectat, niciodată `LocalDate.now()` fără argument; testele fixează ceasul.
-- Trei niveluri de teste pe fiecare feature de backend: unit, `@WebMvcTest` (doar stratul web, cu `addFilters = false` de la F3a), integrare `*IT`; de la F3a, `*IT` cu token real de la Keycloak (Testcontainers), fără `@WithMockUser`; permisiunile se verifică în `SecurityIT` (ce acoperă fiecare nivel: `FEATURES.md`, F3a).
+- Trei niveluri de teste pe fiecare feature de backend: unit, `@WebMvcTest` (doar stratul web, cu `addFilters = false` de la F3a), integrare `*IT`; de la F3a, `*IT` cu token din login real (register → login), fără `@WithMockUser`; permisiunile se verifică în `SecurityIT` (ce acoperă fiecare nivel: `FEATURES.md`, F3a).
 - Mapper static, id `Long`, `delete` = `void` + 204, mesaje de eroare în engleză ca `ProblemDetail`, fără comentarii în cod (excepție: `// Arrange`, `// Act`, `// Assert` în teste).
 - Filtrarea, sortarea și paginarea în bază, nu în Java. `mvn`, nu `mvnw`.
 - Un singur client, în stack-ul ales: același în `online-library` și `online-school`.
-- Până la O adresele din „Gata când” sunt pe `http://localhost:8070`; de la O pe intrarea nginx, `http://localhost:8170` (emitentul tokenurilor rămâne `http://localhost:8170/realms/online-library`).
+- Până la O adresele din „Gata când” sunt pe `http://localhost:8070`; de la O pe intrarea nginx, `http://localhost:8170`.
+- U-a, U-b, O, F5 și F6 sunt încă scrise pe Keycloak; se adaptează la conturile din API când ajungi la ele.
 - Commit-uri în engleză, Conventional Commits cu scope-ul feature-ului (`feat(loans): …`).
