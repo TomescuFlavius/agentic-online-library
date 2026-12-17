@@ -5,8 +5,8 @@ MySQL 8.4, `utf8mb4`, schema doar prin Flyway. Banii: `DECIMAL(10,2)`.
 | Migrare | Ce face | Feature |
 |---|---|---|
 | `V1__create_books.sql` | `books` | F1 |
-| `V2__create_authors.sql` | `authors` + `book_authors` | F2 |
-| `V3__create_users.sql` | `users` | F3a |
+| `V2__create_users.sql` | `users` | F3a |
+| `V3__create_authors.sql` | `authors` + `book_authors` | F2 |
 | `V4__create_loans.sql` | `loans` | F4 |
 | `V5__seed_catalog.sql` | 6 autori, 15 cărți | F4 |
 

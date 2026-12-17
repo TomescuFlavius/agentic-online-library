@@ -4,12 +4,12 @@ Contractul dintre `online-library-api`, `online-library-ai` și `online-library-
 
 ## Adresa de bază
 
-| Etapă | API | AI (`/api/assistant/`, `/mcp`) | Keycloak |
-|---|---|---|---|
-| până la O (api din IDE) | `http://localhost:8070` | `http://localhost:8085` | `http://localhost:8170` |
-| de la O (nginx, intrare unică) | `http://localhost:8170` | `http://localhost:8170` | `http://localhost:8170` |
+| Etapă | API | AI (`/api/assistant/`, `/mcp`) |
+|---|---|---|
+| până la O (api din IDE) | `http://localhost:8070` | `http://localhost:8085` |
+| de la O (nginx, intrare unică) | `http://localhost:8170` | `http://localhost:8170` |
 
-De la O, nginx rutează: `/api/assistant/` și `/mcp` → `online-library-ai`, `/api/` → `online-library-api`, `/realms/` → Keycloak; `/actuator/` → 404. Căile rămân cele de mai jos, nginx nu taie prefixe. Keycloak nu mai e publicat direct, dar emitentul rămâne `http://localhost:8170/realms/online-library` în toate etapele. Clientul își citește adresele din `config.json`.
+De la O, nginx rutează: `/api/assistant/` și `/mcp` → `online-library-ai`, `/api/` → `online-library-api`; `/actuator/` → 404. Căile rămân cele de mai jos, nginx nu taie prefixe. Clientul își citește adresele din `config.json`.
 
 ## Erori
 
@@ -66,7 +66,7 @@ curl -s -X POST http://localhost:8070/api/auth/login -H 'Content-Type: applicati
 
 Rolurile nu se moștenesc: bibliotecarul nu împrumută.
 
-Secțiunile despre `online-library-ai`, MCP, nginx și client sunt încă scrise pe Keycloak; se adaptează la conturile din API când ajungi la ele (O, U-a, F5, F6).
+Secțiunile despre `online-library-ai` și MCP (F5, F6) nu intră în cursul tău.
 
 ## Rută → permisiune → roluri
 
@@ -143,34 +143,6 @@ Termene: împrumut pe 14 zile; o singură prelungire, cu încă 14 zile. Penaliz
 
 `status` se calculează: `RETURNED` dacă are `returnedAt`, altfel `OVERDUE` dacă azi e după `dueDate`, altfel `ACTIVE`. Datele (`borrowedAt`, `dueDate`, `returnedAt`) sunt zile, fără oră: `2026-12-01`.
 
-## Asistent (`online-library-ai`)
+## Asistent (`online-library-ai`) și MCP
 
-| Rută | Acces | Corp | Răspuns |
-|---|---|---|---|
-| `POST /api/assistant/ask` | autentificat (același token) | `{question}` | 200 `{answer, sources: [{title, excerpt}]}` / 400 / 503 fără `ANTHROPIC_API_KEY` |
-| `POST /api/assistant/index` | `BOOK_WRITE` | — | 200 `{documents, chunks}` |
-
-Serverul MCP: `POST /mcp` (Streamable HTTP), vezi „MCP: autorizare”.
-
-## MCP: autorizare
-
-`/mcp` primește doar tokenuri din realm cu audiența `online-library-mcp`, adică cerute cu scope-ul `mcp` (îl poate cere `online-library-cli`; un token obișnuit are `aud: account` și e refuzat cu 401). Fiecare unealtă cere o permisiune proprie, care este un rol de client al `online-library-mcp`; rolurile apar în token la `resource_access.online-library-mcp.roles`, iar `online-library-ai` le transformă în autorități `MCP_<rol>`.
-
-| Unealtă | Permisiune (rol de client) | Autoritate | Implicit | Cheamă în API |
-|---|---|---|---|---|
-| `search_books` | `books.search` | `MCP_books.search` | `MEMBER`, `LIBRARIAN` | `GET /api/books` (`search`, `authorId`) |
-| `get_book` | `books.read` | `MCP_books.read` | `MEMBER`, `LIBRARIAN` | `GET /api/books/{id}` |
-| `list_my_loans` | `loans.list-own` | `MCP_loans.list-own` | doar `MEMBER` | `GET /api/loans` |
-| `get_loan` | `loans.read-own` | `MCP_loans.read-own` | doar `MEMBER` | `GET /api/loans/{id}` |
-| `list_overdue_loans` | `loans.list-overdue` | `MCP_loans.list-overdue` | doar `LIBRARIAN` | `GET /api/admin/loans?status=OVERDUE&size=50` |
-
-`MEMBER` și `LIBRARIAN` sunt roluri compuse peste aceste roluri de client; nu se schimbă cod ca să dai sau să iei o unealtă, ci rolurile din consola Keycloak (Realm roles → rolul → Associated roles → clientul `online-library-mcp`; sau Users → Role mapping). Schimbarea se vede la tokenul următor (15 minute).
-
-Comportament:
-
-- fără token sau cu token fără audiența `online-library-mcp`: 401, cu `WWW-Authenticate: Bearer`;
-- `tools/list` arată doar uneltele permise: `MEMBER` 4 (`search_books`, `get_book`, `list_my_loans`, `get_loan`), `LIBRARIAN` 3 (`search_books`, `get_book`, `list_overdue_loans`);
-- unealtă chemată fără permisiune (inclusiv una ascunsă din listă): rezultat MCP cu `isError: true` și textul `Access denied: missing permission <rol>`, nu o listă goală;
-- argumentele necunoscute sunt refuzate, nu ignorate: `search_books {"query":"monitor"}` → `isError: true` cu un mesaj care numește argumentul (parametrul corect e `search`);
-- uneltele trimit mai departe tokenul apelantului către `api`, care aplică regulile lui: `list_my_loans` vede doar împrumuturile membrului din token; `list_overdue_loans` merge pe ruta bibliotecarului. Tokenul cu scope-ul `mcp` e acceptat și de `api`;
-- erorile de protocol (sesiune lipsă 400, sesiune necunoscută 404) sunt obiecte JSON-RPC `{code, message}`, fără stack trace.
+Nu intră în cursul tău (F5, F6): serviciul `online-library-ai`, rutele `/api/assistant/*` și `/mcp` nu se construiesc.

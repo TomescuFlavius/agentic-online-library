@@ -117,19 +117,13 @@ paths:
       security: []
       responses:
         '200':
-          description: OK
+          description: OK (an invalid or expired token is ignored on a public route)
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: '#/components/schemas/AuthorResponse'
-        '401':
-          description: Invalid or expired token sent on a public route (a missing token is accepted)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
         '500':
           $ref: '#/components/responses/ServerError'
     post:
@@ -198,17 +192,11 @@ paths:
       security: []
       responses:
         '200':
-          description: OK
+          description: OK (an invalid or expired token is ignored on a public route)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthorResponse'
-        '401':
-          description: Invalid or expired token sent on a public route (a missing token is accepted)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
         '404':
           description: Author not found
           content:
@@ -378,19 +366,13 @@ paths:
       security: []
       responses:
         '200':
-          description: OK
+          description: OK (an invalid or expired token is ignored on a public route)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PageResponseBookResponse'
         '400':
           description: Invalid parameters
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
-        '401':
-          description: Invalid or expired token sent on a public route (a missing token is accepted)
           content:
             application/problem+json:
               schema:
@@ -469,17 +451,11 @@ paths:
       security: []
       responses:
         '200':
-          description: OK
+          description: OK (an invalid or expired token is ignored on a public route)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/BookResponse'
-        '401':
-          description: Invalid or expired token sent on a public route (a missing token is accepted)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetail'
         '404':
           description: Book not found
           content:
@@ -991,12 +967,12 @@ components:
             format: int64
           minItems: 1
           uniqueItems: true
+          description: obligatoriu de la F2 (cel puțin un autor); la F1 nu există
       required:
       - isbn
       - title
       - publishedYear
       - totalCopies
-      - authorIds
     BookResponse:
       type: object
       properties:
