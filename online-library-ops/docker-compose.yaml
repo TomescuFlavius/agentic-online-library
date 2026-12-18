@@ -18,5 +18,18 @@ services:
       timeout: 3s
       retries: 20
 
+  app:
+    image: flavius14/online-library-api:v1
+    ports:
+      - "8070:8070"
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/online_library?allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   mysql-data-library:
